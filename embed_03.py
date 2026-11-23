@@ -31,8 +31,9 @@ if __name__ == "__main__":
 
     embeddings = embed_chunks(text_chunks)
 
+    # Prints the number of chunks
+    print(f"Got {len(text_chunks)} chunks to embed")
+
     print("Shape:", embeddings.shape)
 
     print("First Vector:", embeddings[0][:5])
-    # Prints the number of chunks
-    print(f"Got {len(text_chunks)} chunks to embed")
