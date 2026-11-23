@@ -84,8 +84,8 @@ what input goes in, what the user sees come out. -->
 
 - [x] Stage 1 — Document loading
 - [x] Stage 2 — Chunking with overlap
-- [ ] Stage 3 — Local embeddings
-- [ ] Stage 4 — Vector storage
+- [x] Stage 3 — Local embeddings
+- [x] Stage 4 — Vector storage
 - [ ] Stage 5 — Retrieval + local LLM generation
 
 ## Notes & Known Limitations
