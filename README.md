@@ -1,4 +1,4 @@
-# Local RAG Pipeline (From Scratch)
+# Local RAG Pipeline
 
 <!-- TODO: one-sentence tagline. e.g. "A local Retrieval-Augmented Generation
 pipeline built from first principles in Python — no orchestration frameworks." -->
@@ -36,7 +36,7 @@ digit. -->
 ## Requirements
 
 - Python 3.10+  <!-- TODO: confirm the version you're actually targeting -->
-- [Ollama](https://ollama.com/) running locally for Stage 5 generation
+- [Ollama](https://ollama.com/) running locally for Stage 6 generation
 - Dependencies in `requirements.txt`
 
 ## Setup
@@ -86,7 +86,8 @@ what input goes in, what the user sees come out. -->
 - [x] Stage 2 — Chunking with overlap
 - [x] Stage 3 — Local embeddings
 - [x] Stage 4 — Vector storage
-- [ ] Stage 5 — Retrieval + local LLM generation
+- [x] Stage 5 — Retrieval
+- [ ] Stage 6 - Generation
 
 ## Notes & Known Limitations
 
