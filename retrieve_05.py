@@ -1,9 +1,26 @@
+"""Phase 5 - Retrieval 
+
+Embeds a questions with the same model used for the chunks, 
+scores it against every stored chunk vector, and returns the most relevant chunks
+
+"""
 import numpy as np
 
 from store_04 import load_store
 from embed_03 import embed_chunks
 
 def retrieve(question, k = 3):
+    """Find the k chunks most relevant to a question.
+
+    Args:
+        question (str): The question to search the document for.
+        k (int): How many chunks to return. Defaults to 3. 
+    
+    Returns:
+        list[str]: The text of the top k chunks, ordered from most 
+        to least similar to the question. 
+    
+    """
     embedded_question = embed_chunks([question])
     vector, chunks = load_store()
 
@@ -20,7 +37,7 @@ def retrieve(question, k = 3):
     return top_chunks    
 
 if __name__ == "__main__":
-    question = "What are the limitations of Heliodon"
+    question = "What are the limitations of a Heliodon distributed cache?"
     results = retrieve(question)
     for x in results:
         print(x)
