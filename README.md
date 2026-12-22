@@ -114,10 +114,53 @@ python generate_06.py
 Type a question and press Enter to get an answer based on your document.
 Type `quit` or `exit` to stop. Empty input is ignored.
 
+Example session using the included `sample.txt`:
+
 ```
-<!-- FILL IN: a real question and answer from your pipeline, using your own sample document -->
-Ask a question: quit
+$ python generate_06.py
+Ask a question: What port does Mossgate use by default?
+
+Mossgate listens on port 7341 by default.
+
+Ask a question: Does Mossgate support end-to-end encryption?
+
+The context does not provide information on whether Mossgate supports
+end-to-end encryption or not. However, it does mention that Mossgate keeps
+folders in sync across devices "without sending files through a third-party
+cloud", which could be interpreted as supporting end-to-end encryption. But
+this is not explicitly stated.
+
+Therefore, the answer is: I don't know.
 ```
+
+The first answer comes straight from the document. The second question is
+about something the document never mentions, so the pipeline says it
+doesn't know instead of inventing an answer.
+
+### Why retrieval matters
+
+The same question sent to the same model (`llama3.2`) without retrieval:
+
+```
+$ ollama run llama3.2 "What port does Mossgate use by default?"
+I couldn't find any information about a specific software or application
+called "Mossgate". It's possible that it's a custom or proprietary system,
+or maybe the name is misspelled. If you could provide more context or
+clarify what Mossgate refers to, I'll do my best to help.
+
+However, if you're referring to Docker, Mossgate is a Docker gateway that
+uses the default port 2375 for communication between containers and the
+Docker daemon.
+```
+
+| | Answer |
+|---|---|
+| What `sample.txt` says | Port **7341** |
+| `llama3.2` with this pipeline | Port **7341** (correct) |
+| `llama3.2` on its own | Says it doesn't know Mossgate, then invents a Docker gateway on port **2375** |
+
+Without retrieval, the model first admits it doesn't know, then makes up a
+confident, wrong answer anyway. With retrieval, it answers from the document.
 
 Each earlier stage can also be run on its own for inspection:
 
@@ -149,7 +192,6 @@ python retrieve_05.py   # print the top chunks for a sample question
 - [x] Interactive question session
 - [x] Load the model and index once per session
 
-
 ## Known Limitations
 
 - **Retrieval can miss the best section.** In testing, a question about a
@@ -157,6 +199,10 @@ python retrieve_05.py   # print the top chunks for a sample question
   first. Chunks that mention the topic's name often outscore the chunk that
   actually answers the question, especially when a section heading lands in a
   different chunk from its content.
+- **The model can still speculate.** Even when it ends with "I don't know",
+  `llama3.2` sometimes reasons past the context first. Asked about
+  end-to-end encryption, it suggested that syncing without a third-party
+  cloud "could be interpreted as" encryption, which the document never says.
 - **Chunking is character-based.** Chunks can start or end mid-word or
   mid-sentence, and they don't follow the document's section structure.
 - **The index can go stale.** Nothing checks whether `embeddings.npy` still
