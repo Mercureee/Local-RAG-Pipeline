@@ -16,3 +16,5 @@ chroma_db/
 .DS_Store
 .vscode/
 .idea/
+embeddings.npy
+chunks.json
