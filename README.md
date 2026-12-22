@@ -130,11 +130,6 @@ python retrieve_05.py   # print the top chunks for a sample question
 - [x] Stage 5: Retrieval
 - [x] Stage 6: Generation
 
-**Planned:**
-- [ ] Interactive question loop, so the models load once per session
-- [ ] Show which chunks each answer came from
-- [ ] Improve retrieval ranking (see Known Limitations)
-
 ## Known Limitations
 
 - **Retrieval can miss the best section.** In testing, a question about a
