@@ -28,6 +28,10 @@ they are created, so a dot product between two vectors equals their cosine
 similarity. Scoring a question against every chunk is one matrix-vector
 multiplication: `vectors @ query_vector`.
 
+**Load once, query many times.** The interactive session loads the embedding
+model and the stored vectors once at startup, then passes them into each
+query, so only the first question pays the startup cost.
+
 ## Architecture
 
 ```
@@ -46,7 +50,7 @@ load → chunk → embed → store            question → retrieve → generate
 | 3     | `embed_03.py`    | Convert chunks into 384-dimensional normalized embeddings.            |
 | 4     | `store_04.py`    | Save embeddings (`.npy`) and chunk text (`.json`) to disk, and load them back. |
 | 5     | `retrieve_05.py` | Embed a question, score it against every chunk, and return the top-k chunks. |
-| 6     | `generate_06.py` | Build a prompt from the retrieved chunks and get an answer from a local LLM via Ollama. |
+| 6     | `generate_06.py` | Build a prompt from the retrieved chunks, get an answer from a local LLM via Ollama, and run the interactive session. |
 
 Each script exposes a function that the next stage imports, and can also be
 run directly to inspect its output. Scripts are named `name_NN.py` rather
@@ -54,9 +58,9 @@ than `NN_name.py` because Python module names can't start with a digit.
 
 ## Requirements
 
-- Python 3.10+ <!-- TODO: confirm the version you're actually using -->
+- Python 3.14 (developed and tested on 3.14.5)
 - [Ollama](https://ollama.com/) installed and running locally
-- Python packages: `sentence-transformers`, `numpy`, `requests` (see `requirements.txt`)
+- Python packages: `numpy`, `requests`, `sentence-transformers` (pinned in `requirements.txt`)
 
 ## Setup
 
@@ -77,30 +81,43 @@ ollama pull llama3.2
 ```
 
 The embedding model (`all-MiniLM-L6-v2`) downloads automatically the first
-time `embed_03.py` runs.
+time it is used.
 
 ## Usage
 
-**1. Build the index.** This loads, chunks and embeds the document, then saves
+Run all commands from the project folder. The index files are saved to and
+read from the folder you run the scripts in.
+
+**1. Choose a document.** The pipeline reads a single UTF-8 text file. The
+file path is set in `load_01.py`.
+
+The repo includes `sample.txt`, a short user guide for **Mossgate**, a
+fictional file-sync tool. Because every detail in it is invented, a language
+model can't answer questions about it without retrieval, which makes the
+effect of RAG easy to see. Replace it with your own text to ask questions
+about your own documents.
+
+**2. Build the index.** This loads, chunks and embeds the document, then saves
 the results to `embeddings.npy` and `chunks.json`. Run it once, and again
-whenever the source document changes.
+whenever the document changes.
 
 ```bash
 python store_04.py
 ```
 
-**2. Ask a question.**
+**3. Start a question session.**
 
 ```bash
 python generate_06.py
 ```
 
-This retrieves the top 3 chunks for the question, sends them to the LLM with
-the question, and prints the answer. For comparison, it then asks the LLM the
-same question with no context, which shows what retrieval adds: without the
-document, the model either doesn't know or makes something up.
+Type a question and press Enter to get an answer based on your document.
+Type `quit` or `exit` to stop. Empty input is ignored.
 
-<!-- TODO: paste a short real example of the with/without-context output here -->
+```
+<!-- FILL IN: a real question and answer from your pipeline, using your own sample document -->
+Ask a question: quit
+```
 
 Each earlier stage can also be run on its own for inspection:
 
@@ -113,13 +130,13 @@ python retrieve_05.py   # print the top chunks for a sample question
 
 ## Configuration
 
-| Setting            | Where            | Current value         | Why it matters |
-|--------------------|------------------|-----------------------|----------------|
-| Chunk size / overlap | `chunk_02.py`  | <!-- TODO -->         | Chunks that are too small lose context; chunks that are too large mix several topics into one vector and weaken matches. Overlap keeps sentences that cross a boundary from being split. |
-| Embedding model    | `embed_03.py`    | `all-MiniLM-L6-v2` (384 dims) | Fast and small, but weaker than larger models. Changing it means rebuilding the index, because vectors from different models can't be compared. |
-| Top-k              | `retrieve_05.py` | `3`                   | How many chunks the LLM sees. More chunks raise the chance the answer is included but add noise and prompt length. |
-| LLM                | `generate_06.py` | `llama3.2`            | Any model pulled into Ollama can be used. |
-| Prompt template    | `generate_06.py` | Answer only from context; say "I don't know" otherwise | Restricting the model to the context reduces made-up answers. |
+| Setting              | Where            | Current value                 | Why it matters |
+|----------------------|------------------|-------------------------------|----------------|
+| Chunk size / overlap | `chunk_02.py`    | 500 / 100 characters          | Chunks that are too small lose context; chunks that are too large mix several topics into one vector and weaken matches. Overlap keeps text near a chunk boundary from being cut off from its context. |
+| Embedding model      | `embed_03.py`    | `all-MiniLM-L6-v2` (384 dims) | Fast and small, but weaker than larger models. Changing it means rebuilding the index, because vectors from different models can't be compared. |
+| Top-k                | `retrieve_05.py` | `3`                           | How many chunks the LLM sees. More chunks raise the chance the answer is included but add noise and prompt length. |
+| LLM                  | `generate_06.py` | `llama3.2`                    | Any model pulled into Ollama can be used. |
+| Prompt template      | `generate_06.py` | Answer only from context; say "I don't know" otherwise | Restricting the model to the context reduces made-up answers. |
 
 ## Project Status
 
@@ -129,6 +146,9 @@ python retrieve_05.py   # print the top chunks for a sample question
 - [x] Stage 4: Storage
 - [x] Stage 5: Retrieval
 - [x] Stage 6: Generation
+- [x] Interactive question session
+- [x] Load the model and index once per session
+
 
 ## Known Limitations
 
@@ -137,18 +157,18 @@ python retrieve_05.py   # print the top chunks for a sample question
   first. Chunks that mention the topic's name often outscore the chunk that
   actually answers the question, especially when a section heading lands in a
   different chunk from its content.
+- **Chunking is character-based.** Chunks can start or end mid-word or
+  mid-sentence, and they don't follow the document's section structure.
 - **The index can go stale.** Nothing checks whether `embeddings.npy` still
   matches the source document. After editing the document, `store_04.py` must
   be re-run manually.
-- **Models reload on every run.** The embedding model loads when
-  `embed_03.py` is imported, so each question pays a startup cost of several
-  seconds.
+- **A running session doesn't see a rebuilt index.** The index is loaded once
+  at startup, so after re-running `store_04.py`, restart `generate_06.py`.
 - **Brute-force search.** Every question is scored against every chunk. This
   is instant for one document but would need an approximate nearest-neighbor
   index (such as FAISS) to scale to large collections.
 - **Single document.** The loader reads one UTF-8 text file.
-- **Overlap must be smaller than chunk size**, or the chunker can't advance.
 
 ## License
 
-<!-- TODO: add a license if you make this public (MIT is common for portfolios). -->
+This project is licensed under the MIT License. See [`LICENSE`](LICENSE).

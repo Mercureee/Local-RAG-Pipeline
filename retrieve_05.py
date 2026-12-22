@@ -39,7 +39,7 @@ def retrieve(question, vectors, chunks, k = 3):
 
 if __name__ == "__main__":
     vectors, chunks = load_store()
-    question = "What are the limitations of a Heliodon distributed cache?"
+    question = "What does error MG-217 mean?"
     results = retrieve(question, vectors, chunks)
     for x in results:
         print(x)
