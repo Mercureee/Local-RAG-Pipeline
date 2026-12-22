@@ -3,6 +3,9 @@
 Posts a request to Ollama with the model and builds a prompt containing
 the context and question. Generates a response to the question using the context.
 
+Running this file starts an interactive session: type a question to get an answer
+from your document, or "quit" to exit.
+
 """
 import requests
 
@@ -14,10 +17,11 @@ def build_prompt(question, chunks):
 
     Args:
         question (str): Question that the LLM is answering
-        chunks(list[str]): The chunks that we need to combine to form the context
+        chunks (list[str]): The chunks that we need to combine to form the context
+
     Returns:
-        str: The prompt instructions we are providing to the LLM. 
-    
+        str: The prompt instructions we are providing to the LLM.
+
     """
     context = "\n\n".join(chunks)
     prompt = f"""Answer the question using only the context below.
@@ -26,7 +30,7 @@ If the answer is not in the context, say you don't know.
 Context:
 {context}
 
-Questions: {question}"""
+Question: {question}"""
     return prompt
 
 def generate(prompt):
@@ -49,11 +53,25 @@ def generate(prompt):
     else:
         raise RuntimeError(f"Ollama error {response.status_code}: {response.text}")
 
-if __name__ == "__main__":
-    question = "What are the limitations of a Heliodon distributed cache?"
+def answer(question):
+    """ Provides an answer to the question by building the prompt
+    and generating the response. 
+    
+    Args: 
+        question (str): The question the user asks.
+
+    Returns:
+        str: The LLM's answer based on the retrieved context.
+    """
     results = retrieve(question)
-    print("With Context:")
-    print(generate(build_prompt(question, results)))
-    print("----------------------------------------------")
-    print("Without Context:")
-    print(generate(question))
+    prompt = build_prompt(question, results)
+    return generate(prompt)
+
+if __name__ == "__main__":
+    while True:
+        question = input("Ask a question: ").strip()
+        if question.lower() in ("quit", "exit"):
+            break
+        if not question:
+            continue
+        print(answer(question))
