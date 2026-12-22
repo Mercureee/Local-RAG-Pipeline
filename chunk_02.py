@@ -3,10 +3,13 @@
 Splits the text file into text chunks and returns it as a list of text chunks to be converted into vectors.
 """
 from load_01 import load_document 
-def chunk_document(document, chunk_size = 500, overlap = 50):
+def chunk_document(document, chunk_size = 500, overlap = 100):
     """ Slices the text with overlap allowing it to read all of the document text with full context.
 
-    args
+    Args:
+        document (str): The text to split.
+        chunk_size (int): Number of characters in each chunk.
+        overlap (int): Number of characters shared between neighboring chunks
 
 
     Returns:
