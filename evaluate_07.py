@@ -1,9 +1,36 @@
+"""Phase 7 - Evaluation
+
+Measures how well the pipeline retrieves and answers, using the test 
+questions in eval_set.py:
+
+- Retrieval hit rate at k=1 and k=3
+- Answer accuracy with RAG vs. the base LLM with no retrieval
+- Responses to questions the document can't answer
+
+Requires the index to be built and Ollama running.
+
+
+"""
 from eval_set import ANSWERABLE, UNANSWERABLE
 from store_04 import load_store
 from retrieve_05 import retrieve
 from generate_06 import answer, generate
 
 def retrieval_hit_rate(vectors, chunks, k):
+    """Measure how often the right chunk is retrieved.
+
+    A question counts as a hit if any of its top k chunks contains the question's evidence phrase.
+    Prints each question that misses.
+
+    Args:
+        vectors (np.ndarray): The stored embeddings, shape (N, 384).
+        chunks (list[str]): The matching chunk text
+        k (int): How many chunks to retrieve per question.
+    
+    Returns:
+        float: The fraction of questions that were hits
+    
+    """
     hits = 0
     for item in ANSWERABLE:
         retrieved_chunks = retrieve(item["question"], vectors, chunks, k)
@@ -15,6 +42,19 @@ def retrieval_hit_rate(vectors, chunks, k):
     return hits / len(ANSWERABLE)
 
 def answer_accuracy(vectors, chunks):
+    """Compare answer accuracy with and without retrieval
+
+    Each question is answered twice: once by the full RAG pipeline and once by the LLM alone.
+    An answer counts as correct if it contains the question's keyword.
+    Prints each RAG answer that misses, so it can be checked. 
+
+    Args:
+        vectors (np.ndarray): The stored embeddings, shape (N, 384).
+        chunks (list[str]): The matching chunk text
+    
+    Returns:
+        tuple[float, float]: The RAG accuracy and the base LLM accuracy
+    """
     rag_correct = 0
     base_correct = 0
 
