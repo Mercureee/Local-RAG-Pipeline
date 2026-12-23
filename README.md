@@ -119,11 +119,8 @@ Example session using the included `sample.txt`:
 ```
 $ python generate_06.py
 Ask a question: What port does Mossgate use by default?
-
 Mossgate listens on port 7341 by default.
-
 Ask a question: Does Mossgate support end-to-end encryption?
-
 The context does not provide information on whether Mossgate supports
 end-to-end encryption or not. However, it does mention that Mossgate keeps
 folders in sync across devices "without sending files through a third-party
@@ -131,6 +128,7 @@ cloud", which could be interpreted as supporting end-to-end encryption. But
 this is not explicitly stated.
 
 Therefore, the answer is: I don't know.
+Ask a question: quit
 ```
 
 The first answer comes straight from the document. The second question is
@@ -179,7 +177,65 @@ python retrieve_05.py   # print the top chunks for a sample question
 | Embedding model      | `embed_03.py`    | `all-MiniLM-L6-v2` (384 dims) | Fast and small, but weaker than larger models. Changing it means rebuilding the index, because vectors from different models can't be compared. |
 | Top-k                | `retrieve_05.py` | `3`                           | How many chunks the LLM sees. More chunks raise the chance the answer is included but add noise and prompt length. |
 | LLM                  | `generate_06.py` | `llama3.2`                    | Any model pulled into Ollama can be used. |
+| Temperature          | `generate_06.py` | `0`                           | Makes answers deterministic, so evaluation results are reproducible and answers stay close to the context. |
 | Prompt template      | `generate_06.py` | Answer only from context; say "I don't know" otherwise | Restricting the model to the context reduces made-up answers. |
+
+## Evaluation
+
+`evaluate_07.py` measures retrieval and answer quality against
+`eval_set.py`, a hand-written test set for the Mossgate sample:
+
+- **15 answerable questions.** Each has an *evidence* phrase copied from
+  `sample.txt` (used to check retrieval) and a *keyword* from the correct
+  answer (used to check the LLM's response).
+- **4 unanswerable questions** about things the document never mentions.
+
+Run it after building the index, with Ollama running:
+
+```bash
+python evaluate_07.py
+```
+
+### Results
+
+| Metric | Result |
+|---|---|
+| Retrieval hit rate, top-1 | 80% (12/15) |
+| Retrieval hit rate, top-3 | **100% (15/15)** |
+| Answer accuracy, with RAG | **100% (15/15)** |
+| Answer accuracy, `llama3.2` alone (no retrieval) | **0% (0/15)** |
+| Unanswerable questions correctly declined | 3/4 |
+
+- **Retrieval:** a question counts as a hit if any retrieved chunk contains
+  its evidence phrase. Every answer was in the top 3 chunks, so the model
+  always had what it needed, even for the 3 questions where the right chunk
+  wasn't ranked first.
+- **Answer accuracy:** an answer counts as correct if it contains the
+  keyword (case-insensitive). The base model has never seen Mossgate, since
+  the document is fictional, so its 0% is expected. The comparison shows that
+  correct answers come from retrieval, not from the model's own knowledge.
+- **Unanswerable questions:** graded by hand. An answer passes only if it
+  says the information isn't available without first asserting an answer.
+  The one failure was end-to-end encryption, where the model began with "No,"
+  a claim the document doesn't support, before saying encryption isn't
+  mentioned.
+
+### Notes on the method
+
+- **Keyword grading can give false matches.** An early run scored the base
+  model 1/15 because a made-up answer about phone sync intervals contained
+  "15". Two fixes followed: every question was changed to name Mossgate (so
+  the base model can't answer a generic question instead), and that
+  question's keyword was tightened to "15 seconds". The full evaluation was
+  then rerun.
+- **Answers are deterministic.** Generation uses temperature 0, so rerunning
+  the evaluation gives the same results.
+- **Adding the product name hurt top-1 retrieval.** Changing the questions to
+  include "Mossgate" lowered top-1 from 87% to 80%. "Mossgate" appears
+  throughout the document, so it weakens the more distinctive part of a
+  question (such as "MG-217"). Top-3 was unaffected.
+- **Scale.** 15 questions on one short document is a small test. The results
+  show the pipeline works as intended; they aren't a benchmark.
 
 ## Project Status
 
@@ -199,10 +255,9 @@ python retrieve_05.py   # print the top chunks for a sample question
   first. Chunks that mention the topic's name often outscore the chunk that
   actually answers the question, especially when a section heading lands in a
   different chunk from its content.
-- **The model can still speculate.** Even when it ends with "I don't know",
-  `llama3.2` sometimes reasons past the context first. Asked about
-  end-to-end encryption, it suggested that syncing without a third-party
-  cloud "could be interpreted as" encryption, which the document never says.
+- **The model can still speculate.** `llama3.2` sometimes reasons past the
+  context. Asked about end-to-end encryption, which the document never
+  mentions, it answered "No" before saying encryption isn't mentioned.
 - **Chunking is character-based.** Chunks can start or end mid-word or
   mid-sentence, and they don't follow the document's section structure.
 - **The index can go stale.** Nothing checks whether `embeddings.npy` still
